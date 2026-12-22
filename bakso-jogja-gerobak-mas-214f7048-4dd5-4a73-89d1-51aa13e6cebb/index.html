@@ -1,0 +1,958 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="pillowfort:mobile-ready" content="any">
+  <title>Bakso Jogja: Gerobak Mas</title>
+  <script src="https://cdn.jsdelivr.net/npm/phaser@4.2.1/dist/phaser.min.js" crossorigin="anonymous"></script>
+  <style>
+    @font-face {
+      font-family: 'Silkscreen';
+      src: url('assets/fonts/Silkscreen-Regular.ttf') format('truetype');
+      font-weight: 400;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'Silkscreen';
+      src: url('assets/fonts/Silkscreen-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-dark: #191224;
+      --wood-dark: #3b2217;
+      --wood-mid: #613924;
+      --wood-light: #8d5533;
+      --cart-blue: #2d8bc9;
+      --cart-blue-dark: #1a5c8a;
+      --cart-yellow: #f4c445;
+      --cart-yellow-dark: #c98f1e;
+      --amber-glow: #ffae42;
+      --cream: #fff6e0;
+      --cream-dim: #e5d2a8;
+      --terracotta: #d9573b;
+      --leaf-green: #4fb35d;
+      --pixel-shadow: 0 3px 0 rgba(18, 10, 8, 0.85);
+      --font-pixel: 'Silkscreen', monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--cream);
+      font-family: var(--font-pixel);
+      image-rendering: pixelated;
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      z-index: 1;
+    }
+
+    #game-container canvas {
+      display: block;
+      width: 100% !important;
+      height: 100% !important;
+      touch-action: none;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+    }
+
+    /* ===== TOP HUD BAR ===== */
+    #hud-bar {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px 6px;
+      background: linear-gradient(180deg, rgba(25, 16, 36, 0.94) 0%, rgba(25, 16, 36, 0.78) 100%);
+      border-bottom: 3px solid var(--cart-yellow-dark);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      pointer-events: auto;
+      flex-wrap: wrap;
+    }
+    #hud-bar.visible {
+      display: flex;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .hud-pill {
+      background: var(--wood-dark);
+      border: 2px solid var(--wood-light);
+      box-shadow: inset 0 2px 0 rgba(255, 224, 150, 0.14), 0 2px 0 #140b08;
+      padding: 4px 9px;
+      font-size: 13px;
+      line-height: 1.25;
+      color: var(--cream);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .hud-pill .lbl {
+      color: var(--cream-dim);
+      font-size: 11px;
+    }
+    .hud-pill .val {
+      font-weight: 700;
+      color: var(--cart-yellow);
+    }
+    .hud-pill.target-met .val {
+      color: #79f28b;
+    }
+
+    .hud-progress-wrap {
+      width: 68px;
+      height: 10px;
+      background: #1b111a;
+      border: 2px solid var(--wood-light);
+      position: relative;
+      overflow: hidden;
+    }
+    .hud-progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #f4c445, #79f28b);
+      transition: width 0.2s ease;
+    }
+
+    .hud-badge {
+      display: none;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 2px solid #fff0b8;
+      box-shadow: 0 2px 0 #140b08;
+      white-space: nowrap;
+    }
+    .hud-badge.visible {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    #combo-badge {
+      background: var(--terracotta);
+      color: #fff8e2;
+    }
+    #music-badge {
+      background: #2f7c57;
+      color: #e9ffdf;
+      border-color: #9bf2a7;
+      animation: pulseBadge 1.1s ease-in-out infinite;
+    }
+    @keyframes pulseBadge {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.04); }
+    }
+
+    .icon-btn {
+      min-width: 38px;
+      min-height: 36px;
+      padding: 4px 9px;
+      background: var(--cart-blue-dark);
+      border: 2px solid var(--cart-blue);
+      color: var(--cream);
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #0d2a40;
+      pointer-events: auto;
+    }
+    .icon-btn:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+
+    /* ===== FLOATING CUSTOMER ORDER BUBBLES LAYER ===== */
+    #customer-bubbles {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 12;
+      overflow: hidden;
+    }
+
+    .order-bubble {
+      position: absolute;
+      transform: translate(-50%, -100%);
+      background: #fff7e4;
+      color: #2c1a12;
+      border: 3px solid #3b2217;
+      box-shadow: 0 4px 0 rgba(20, 10, 8, 0.65);
+      padding: 6px 8px;
+      min-width: 148px;
+      max-width: 210px;
+      pointer-events: auto;
+      cursor: pointer;
+      transition: transform 0.12s ease, border-color 0.12s ease;
+    }
+    .order-bubble::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      bottom: -9px;
+      transform: translateX(-50%);
+      border-left: 8px solid transparent;
+      border-right: 8px solid transparent;
+      border-top: 9px solid #3b2217;
+    }
+    .order-bubble.match-ready {
+      border-color: #2f9e44;
+      box-shadow: 0 0 0 3px rgba(121, 242, 139, 0.55), 0 4px 0 rgba(20, 10, 8, 0.7);
+      animation: bounceReady 0.8s ease-in-out infinite;
+    }
+    @keyframes bounceReady {
+      0%, 100% { transform: translate(-50%, -100%); }
+      50% { transform: translate(-50%, -105%); }
+    }
+    .order-bubble:active {
+      transform: translate(-50%, -97%) scale(0.97);
+    }
+
+    .ob-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #5c3322;
+    }
+    .ob-serve-hint {
+      background: #2f9e44;
+      color: #fff;
+      padding: 1px 5px;
+      font-size: 9px;
+      display: none;
+    }
+    .order-bubble.match-ready .ob-serve-hint {
+      display: inline-block;
+    }
+
+    .ob-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      margin-bottom: 5px;
+    }
+    .ob-tag {
+      font-size: 10px;
+      padding: 2px 4px;
+      border: 1px solid rgba(44, 26, 18, 0.35);
+      background: #f5e4be;
+      color: #2c1a12;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      line-height: 1.1;
+    }
+    .ob-tag.done {
+      background: #c8f2c8;
+      border-color: #2f9e44;
+      color: #164f21;
+    }
+    .ob-dot {
+      width: 7px;
+      height: 7px;
+      display: inline-block;
+      border: 1px solid #2c1a12;
+      flex-shrink: 0;
+    }
+
+    .ob-patience-bg {
+      width: 100%;
+      height: 7px;
+      background: #d8c4a0;
+      border: 1px solid #3b2217;
+      overflow: hidden;
+    }
+    .ob-patience-fill {
+      height: 100%;
+      background: #4fb35d;
+      transition: width 0.1s linear, background-color 0.2s ease;
+    }
+
+    /* ===== BOTTOM GEROBAK PREP STATION ===== */
+    #station-panel {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 7px 10px 8px;
+      background:
+        repeating-linear-gradient(90deg, rgba(244, 196, 69, 0.12) 0 12px, rgba(45, 139, 201, 0.12) 12px 24px),
+        linear-gradient(180deg, #4b2b1c 0%, #311a10 100%);
+      border-top: 4px solid var(--cart-yellow);
+      box-shadow: 0 -6px 18px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+      z-index: 15;
+    }
+    #station-panel.visible {
+      display: flex;
+    }
+
+    .station-top-row {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+      justify-content: space-between;
+    }
+
+    #bowl-slots {
+      display: flex;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .bowl-slot {
+      flex: 1;
+      min-width: 0;
+      background: #24140d;
+      border: 3px solid var(--wood-light);
+      padding: 5px 7px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      position: relative;
+      min-height: 58px;
+    }
+    .bowl-slot.active {
+      border-color: var(--cart-yellow);
+      background: #361e13;
+      box-shadow: 0 0 0 2px rgba(244, 196, 69, 0.35);
+    }
+    .bowl-slot.spilled {
+      border-color: var(--terracotta);
+      background: #401b16;
+    }
+
+    .bowl-visual {
+      width: 46px;
+      height: 46px;
+      flex-shrink: 0;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #1a0f0a;
+      border: 2px solid #5c3724;
+    }
+    .bowl-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .bowl-title-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--cart-yellow);
+      font-weight: 700;
+    }
+    .bowl-contents {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+      font-size: 10px;
+      color: var(--cream-dim);
+      line-height: 1.15;
+    }
+    .bowl-chip {
+      background: #512f20;
+      border: 1px solid #8d5533;
+      padding: 1px 4px;
+      color: var(--cream);
+      font-size: 9px;
+    }
+
+    .ladle-bar-bg {
+      width: 100%;
+      height: 7px;
+      background: #140b08;
+      border: 1px solid var(--cart-yellow-dark);
+      overflow: hidden;
+    }
+    .ladle-bar-fill {
+      height: 100%;
+      background: #ffb732;
+      width: 0%;
+    }
+
+    .spill-banner {
+      font-size: 10px;
+      color: #ffcf70;
+      font-weight: 700;
+      background: rgba(217, 87, 59, 0.35);
+      border: 1px dashed #ff876b;
+      padding: 2px 5px;
+      text-align: center;
+    }
+
+    .station-actions {
+      display: flex;
+      gap: 6px;
+      align-items: stretch;
+    }
+
+    .action-btn {
+      min-width: 66px;
+      min-height: 44px;
+      padding: 6px 10px;
+      font-family: var(--font-pixel);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      border: 3px solid;
+      box-shadow: 0 3px 0 #140b08;
+    }
+    .action-btn:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+    #btn-kuah {
+      background: #c96a1b;
+      border-color: #ffca62;
+      color: #fff9e6;
+      min-width: 96px;
+    }
+    #btn-kuah.ladling {
+      background: #9c4a12;
+      border-color: #ffe39e;
+    }
+    #btn-trash {
+      background: #8c2f27;
+      border-color: #e06a5c;
+      color: #ffece9;
+    }
+
+    /* Ingredient Tray Grid */
+    #ingredient-grid {
+      display: grid;
+      grid-template-columns: repeat(13, minmax(0, 1fr));
+      gap: 4px;
+    }
+
+    .ing-btn {
+      min-height: 46px;
+      padding: 4px 3px;
+      background: #2b1a14;
+      border: 2px solid #7a4b32;
+      color: var(--cream);
+      font-family: var(--font-pixel);
+      font-size: 10px;
+      line-height: 1.1;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      text-align: center;
+      box-shadow: 0 2px 0 #120906;
+      transition: background 0.1s ease, border-color 0.1s ease;
+    }
+    .ing-btn:hover {
+      background: #3d241b;
+      border-color: var(--cart-yellow);
+    }
+    .ing-btn:active {
+      transform: translateY(2px);
+      box-shadow: none;
+    }
+    .ing-btn.in-bowl {
+      background: #274a2c;
+      border-color: #79f28b;
+    }
+    .ing-btn.cat-base { border-top: 3px solid #f4c445; }
+    .ing-btn.cat-meatball { border-top: 3px solid #d97b54; }
+    .ing-btn.cat-side { border-top: 3px solid #69c772; }
+    .ing-btn.cat-topping { border-top: 3px solid #b5d96c; }
+    .ing-btn.cat-condiment { border-top: 3px solid #e8564a; }
+
+    .ing-swatch {
+      width: 18px;
+      height: 14px;
+      border: 2px solid #1b0f0a;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+    .ing-name {
+      word-break: break-word;
+      overflow-wrap: break-word;
+    }
+
+    /* ===== FULLSCREEN MODAL OVERLAYS ===== */
+    .screen-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: radial-gradient(circle at center, rgba(25, 16, 36, 0.45) 0%, rgba(16, 10, 24, 0.78) 100%);
+      pointer-events: auto;
+    }
+    .screen-overlay.visible {
+      display: flex;
+    }
+
+    .pixel-card {
+      width: 100%;
+      max-width: 560px;
+      max-height: calc(100dvh - 32px);
+      overflow-y: auto;
+      background: linear-gradient(180deg, #3c2218 0%, #27150f 100%);
+      border: 4px solid var(--cart-yellow);
+      box-shadow: 0 0 0 4px #1b0e09, 0 12px 32px rgba(0, 0, 0, 0.75);
+      padding: 18px 20px;
+      text-align: center;
+    }
+
+    .title-emblem {
+      width: 84px;
+      height: 84px;
+      margin: 0 auto 8px;
+      display: block;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.6));
+    }
+
+    .game-title {
+      margin: 0;
+      font-size: 28px;
+      line-height: 1.15;
+      color: var(--cart-yellow);
+      text-shadow: 0 3px 0 #1b0e09, 0 0 18px rgba(255, 174, 66, 0.45);
+    }
+    .game-subtitle {
+      margin: 6px 0 14px;
+      font-size: 13px;
+      color: var(--cream-dim);
+      line-height: 1.4;
+    }
+
+    .howto-strip {
+      background: rgba(20, 11, 8, 0.65);
+      border: 2px solid var(--wood-light);
+      padding: 10px 12px;
+      margin-bottom: 16px;
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--cream);
+      text-align: left;
+    }
+    .howto-strip strong {
+      color: var(--cart-yellow);
+    }
+
+    .btn-row {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+
+    .primary-btn {
+      min-width: 170px;
+      min-height: 48px;
+      padding: 12px 20px;
+      background: linear-gradient(180deg, #f7cc4d 0%, #d4921e 100%);
+      border: 3px solid #fff3c4;
+      color: #26130b;
+      font-family: var(--font-pixel);
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #1b0e09;
+    }
+    .primary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #1b0e09;
+    }
+
+    .secondary-btn {
+      min-width: 140px;
+      min-height: 46px;
+      padding: 10px 16px;
+      background: var(--cart-blue-dark);
+      border: 3px solid #6cc0f2;
+      color: var(--cream);
+      font-family: var(--font-pixel);
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0d2133;
+    }
+    .secondary-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #0d2133;
+    }
+
+    .best-score-line {
+      margin-top: 12px;
+      font-size: 12px;
+      color: var(--cream-dim);
+    }
+
+    /* ===== UPGRADE SHOP ===== */
+    .shop-stats {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin: 10px 0 14px;
+    }
+    .shop-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      text-align: left;
+      margin-bottom: 14px;
+    }
+    .shop-item {
+      background: #21120c;
+      border: 2px solid var(--wood-light);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .shop-item-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--cart-yellow);
+    }
+    .shop-lvl {
+      font-size: 11px;
+      color: #8ce899;
+      white-space: nowrap;
+    }
+    .shop-desc {
+      font-size: 11px;
+      color: var(--cream-dim);
+      line-height: 1.35;
+    }
+    .shop-buy-btn {
+      width: 100%;
+      min-height: 38px;
+      padding: 6px 8px;
+      background: #2f8c47;
+      border: 2px solid #82ed9a;
+      color: #fff;
+      font-family: var(--font-pixel);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 2px 0 #113019;
+    }
+    .shop-buy-btn:disabled {
+      background: #3d312e;
+      border-color: #695752;
+      color: #9e8d88;
+      cursor: not-allowed;
+      box-shadow: none;
+    }
+
+    /* ===== RESPONSIVE MEDIA QUERIES ===== */
+    @media (max-width: 960px) {
+      #ingredient-grid {
+        grid-template-columns: repeat(7, minmax(0, 1fr));
+      }
+      .ing-btn {
+        min-height: 42px;
+        font-size: 10px;
+      }
+      .hud-pill {
+        font-size: 12px;
+        padding: 3px 7px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      #hud-bar {
+        padding: 6px 8px;
+        gap: 5px;
+      }
+      .hud-pill {
+        font-size: 11px;
+        padding: 3px 6px;
+      }
+      .hud-progress-wrap {
+        width: 44px;
+      }
+      #station-panel {
+        padding: 6px 6px 8px;
+        gap: 5px;
+      }
+      .station-top-row {
+        flex-direction: column;
+        gap: 5px;
+      }
+      .station-actions {
+        width: 100%;
+      }
+      .action-btn {
+        flex: 1;
+        min-height: 44px;
+      }
+      #ingredient-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 4px;
+      }
+      .ing-btn {
+        min-height: 44px;
+        font-size: 9px;
+        padding: 3px 2px;
+      }
+      .shop-grid {
+        grid-template-columns: 1fr;
+      }
+      .game-title {
+        font-size: 22px;
+      }
+      .order-bubble {
+        min-width: 122px;
+        max-width: 160px;
+        padding: 4px 6px;
+      }
+    }
+
+    /* Short landscape phone (e.g. 844x390) */
+    @media (max-height: 460px) {
+      #hud-bar {
+        padding: 4px 10px;
+      }
+      .hud-pill {
+        font-size: 11px;
+        padding: 2px 6px;
+      }
+      #station-panel {
+        padding: 4px 8px 5px;
+        gap: 4px;
+      }
+      .bowl-slot {
+        min-height: 44px;
+        padding: 3px 6px;
+      }
+      .bowl-visual {
+        width: 34px;
+        height: 34px;
+      }
+      .action-btn {
+        min-height: 40px;
+        padding: 4px 8px;
+        font-size: 10px;
+      }
+      #ingredient-grid {
+        grid-template-columns: repeat(13, minmax(0, 1fr));
+        gap: 3px;
+      }
+      .ing-btn {
+        min-height: 38px;
+        font-size: 9px;
+        padding: 2px;
+      }
+      .ing-swatch {
+        width: 14px;
+        height: 10px;
+      }
+      .order-bubble {
+        min-width: 126px;
+        max-width: 175px;
+        padding: 4px 6px;
+      }
+      .screen-overlay {
+        padding: 8px;
+      }
+      .pixel-card {
+        padding: 10px 14px;
+        max-height: calc(100dvh - 16px);
+      }
+      .title-emblem {
+        width: 48px;
+        height: 48px;
+        margin-bottom: 4px;
+      }
+      .game-title {
+        font-size: 20px;
+      }
+      .game-subtitle {
+        font-size: 11px;
+        margin: 4px 0 8px;
+      }
+      .howto-strip {
+        padding: 6px 8px;
+        margin-bottom: 8px;
+        font-size: 10px;
+        line-height: 1.3;
+      }
+      .btn-row {
+        margin-top: 6px;
+      }
+      .primary-btn, .secondary-btn {
+        min-height: 40px;
+        padding: 8px 16px;
+        font-size: 14px;
+      }
+      .best-score-line {
+        margin-top: 6px;
+        font-size: 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- Top Retro Pixel HUD -->
+    <header id="hud-bar" aria-label="Game status">
+      <div class="hud-group">
+        <div class="hud-pill"><span class="lbl">DAY</span> <span id="hud-day" class="val">1</span></div>
+        <div class="hud-pill"><span class="lbl">TIME</span> <span id="hud-clock" class="val">18:00</span></div>
+        <div class="hud-pill" id="hud-target-pill">
+          <span class="lbl">SHIFT</span>
+          <span id="hud-shift-rp" class="val">Rp 0</span>
+          <span class="lbl">/</span>
+          <span id="hud-target-rp" class="val">Rp 60,000</span>
+          <div class="hud-progress-wrap"><div id="hud-target-bar" class="hud-progress-fill"></div></div>
+        </div>
+        <div class="hud-pill"><span class="lbl">CASH</span> <span id="hud-cash" class="val">Rp 0</span></div>
+      </div>
+      <div class="hud-group">
+        <div id="combo-badge" class="hud-badge">COMBO x1.0</div>
+        <div id="music-badge" class="hud-badge">♪ PENGAMEN BOOST</div>
+        <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle audio">SFX ON</button>
+      </div>
+    </header>
+
+    <!-- Bottom Interactive Gerobak Prep Station -->
+    <section id="station-panel" aria-label="Gerobak preparation station">
+      <div class="station-top-row">
+        <div id="bowl-slots"></div>
+        <div class="station-actions">
+          <button id="btn-kuah" class="action-btn" type="button">
+            <span>KUAH</span>
+            <span style="font-size:9px;opacity:0.85;">Hot Broth</span>
+          </button>
+          <button id="btn-trash" class="action-btn" type="button">
+            <span>TRASH</span>
+            <span style="font-size:9px;opacity:0.85;">Reset</span>
+          </button>
+        </div>
+      </div>
+      <div id="ingredient-grid"></div>
+    </section>
+  </div>
+
+  <!-- Floating Customer Order Speech Bubbles -->
+  <div id="customer-bubbles"></div>
+
+  <!-- Title Screen Overlay -->
+  <div id="title-overlay" class="screen-overlay visible">
+    <div class="pixel-card">
+      <img class="title-emblem" src="assets/sprites/bakso_bowl.png" alt="Steaming Bakso Bowl">
+      <h1 class="game-title">BAKSO JOGJA:<br>GEROBAK MAS</h1>
+      <p class="game-subtitle">Serve piping hot Yogyakarta bakso from golden hour till midnight along Malioboro Street.</p>
+      <div class="howto-strip">
+        <strong>1.</strong> Tap ingredients on the cart to build each customer's exact order.<br>
+        <strong>2.</strong> Ladle hot <strong>Kuah</strong> from the steaming pot to finish the bowl.<br>
+        <strong>3.</strong> Tap the matching customer (or their speech bubble) to serve &amp; build <strong>Combo</strong> tips!
+      </div>
+      <div class="btn-row">
+        <button id="btn-start" class="primary-btn" type="button">START SHIFT</button>
+        <button id="btn-continue" class="secondary-btn" type="button" style="display:none;">CONTINUE DAY 1</button>
+      </div>
+      <div id="title-best" class="best-score-line"></div>
+    </div>
+  </div>
+
+  <!-- Between-Day Upgrade Shop Overlay -->
+  <div id="shop-overlay" class="screen-overlay">
+    <div class="pixel-card">
+      <h2 id="shop-title" class="game-title" style="font-size:22px;">SHIFT COMPLETE!</h2>
+      <p id="shop-subtitle" class="game-subtitle">Midnight chimes over Tugu Jogja. Upgrade your gerobak for tomorrow evening.</p>
+      <div class="shop-stats">
+        <div class="hud-pill"><span class="lbl">SHIFT</span> <span id="shop-earned" class="val">Rp 0</span></div>
+        <div class="hud-pill"><span class="lbl">BOWLS</span> <span id="shop-bowls" class="val">0</span></div>
+        <div class="hud-pill"><span class="lbl">CASH</span> <span id="shop-cash" class="val">Rp 0</span></div>
+      </div>
+      <div id="shop-grid" class="shop-grid"></div>
+      <div class="btn-row">
+        <button id="btn-next-day" class="primary-btn" type="button">OPEN NEXT SHIFT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Shift Missed / Game Over Overlay -->
+  <div id="gameover-overlay" class="screen-overlay">
+    <div class="pixel-card">
+      <h2 class="game-title" style="font-size:24px;color:#ff846b;">TARGET MISSED</h2>
+      <p id="gameover-subtitle" class="game-subtitle">The midnight bell rang before you reached tonight's sales target.</p>
+      <div class="shop-stats">
+        <div class="hud-pill"><span class="lbl">DAY</span> <span id="go-day" class="val">1</span></div>
+        <div class="hud-pill"><span class="lbl">SHIFT</span> <span id="go-earned" class="val">Rp 0</span></div>
+        <div class="hud-pill"><span class="lbl">TARGET</span> <span id="go-target" class="val">Rp 60,000</span></div>
+      </div>
+      <div class="btn-row">
+        <button id="btn-retry-day" class="primary-btn" type="button">RETRY DAY</button>
+        <button id="btn-new-game" class="secondary-btn" type="button">NEW GAME</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>
